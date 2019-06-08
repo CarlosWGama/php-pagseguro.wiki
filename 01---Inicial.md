@@ -1,18 +1,12 @@
+[![Latest Stable Version](https://poser.pugx.org/carloswgama/php-pagseguro/v/stable)](https://packagist.org/packages/carloswgama/php-pagseguro)
+[![License](https://poser.pugx.org/carloswgama/php-pagseguro/license)](https://packagist.org/packages/carloswgama/php-pagseguro)
+
 # PHP - Pagseguro V3
-Classe para realizar ASSINATURAS no PagSeguro com e sem Checkout Transparente
+Classe para realizar compras normais (Checkout Transparente ou não) ou recorrentes no PagSeguro
 
-*Para realizar compras comum sem recorrencia, olhe os examples na página abaixo:*
-
-[Compra comum no PagSeguro](https://github.com/CarlosWGama/php-pagseguro/tree/master/examples/compra)
-
-Para realizar assinatura do PagSeguro sem usar nenhuma classe, apenas através da api REST use a documentação abaixo: 
-
-[Documentação do PagSeguro Pagamento Recorrente Transparente - Compra sem usar Classe](http://download.uol.com.br/pagseguro/docs/pagamento-recorrente-transparente.pdf)
-
-[Documentação do PagSeguro Pagamento Recorrente Padrão - Compra sem usar Classe](http://download.uol.com.br/pagseguro/docs/pagamento-recorrente.pdf)
+*Para realizar compras recorrentes no PagSeguro como assinaturas, olhe os examples na página abaixo:*
 
 -----
-Esse código é exclusivos para assinaturas ou compras recursisvas e foi criado usando a API das documentações acima. 
 
 ## Gerando Token
 
@@ -29,7 +23,7 @@ No Sandbox para testes, seu token pode ser acessado em [Perfil de Integração >
 Para usar esse projeto, basta baixar esse repositório em seu projeto e importar a classe em src/PagSeguroAssinaturas.php ou usar o composer que é o mais indicado:
 
 ```
-composer require carloswgama/php-pagseguro
+composer require carloswgama/php-pagseguro:3.*
 ```
 
 Caso seu projeto já possua um arquivo composer.json, você pode também adiciona-lo nas dependências require e rodar um composer install:
@@ -41,9 +35,110 @@ Caso seu projeto já possua um arquivo composer.json, você pode também adicion
 }
 ```
 
-## Criando um Plano
+## Documentação do uso da classe
 
-A nova versão da API do PagSeguro usa e recomenda o uso de planos para as assinaturas. Nesse caso vamos criar um plano, onde uma ou mais pessoas podem realizar a assinatura
+[Documentação Pagamentos Recorrentes com PagSeguro](https://github.com/CarlosWGama/php-pagseguro/tree/master/examples/assinatura)
+
+[Documentação Pagamentos de Compras com PagSeguro com Checkout Transparente, Padrão e Lightbox](https://github.com/CarlosWGama/php-pagseguro/tree/master/examples/compra)
+
+
+## Exemplos
+
+Abaixo segue apenas dois exemples do uso da Biblioteca
+
+
+### Criando uma compra simples
+``` php
+<?php
+require_once(dirname(__FILE__).'/vendor/autoload.php');
+use CWG\PagSeguro\PagSeguroCompras;
+
+$email = "carloswgama@gmail.com";
+$token = "33D43C3F884E4EB687C2C62BB92ECD6A";
+$sandbox = true;
+
+$pagseguro = new PagSeguroCompras($email, $token, $sandbox);
+
+//Nome do comprador (OPCIONAL)
+$pagseguro->setNomeCliente("CARLOS W GAMA");	
+//Email do comprovador (OPCIONAL)
+$pagseguro->setEmailCliente("c73062863531198591643@sandbox.pagseguro.com.br");
+//Código usado pelo vendedor para identificar qual é a compra (OPCIONAL)
+$pagseguro->setReferencia("CWG004");	
+//Adiciona os itens da compra (ID do ITEM, DESCRICAO, VALOR, QUANTIDADE)
+$pagseguro->adicionarItem('ITEM0001', 'Item 1', 10.00, 2);
+$pagseguro->adicionarItem('ITEM0002', 'Item 2', 15.50, 1);
+
+//URL para onde será enviado as notificações de alteração da compra (OPCIONAL)
+$pagseguro->setNotificationURL('http://carloswgama.com.br/pagseguro/not/notificando.php');
+//URL para onde o comprador será redicionado após a compra (OPCIONAL)
+$pagseguro->setRedirectURL('http://carloswgama.com.br/');
+
+try{
+    $url = $pagseguro->gerarURLCompra();
+    echo 'Sua URL para o pagamento: ' . $url;
+} catch (Exception $e) {
+    echo $e->getMessage();
+}
+``` 
+
+### Criando uma compra checkout transparente via boleto
+``` php
+use CWG\PagSeguro\PagSeguroCompras;
+
+$email = "carloswgama@gmail.com";
+$token = "33D43C3F884E4EB687C2C62BB92ECD6A";
+$sandbox = true;
+
+$pagseguro = new PagSeguroCompras($email, $token, $sandbox);
+
+//Desabilita as outras formas de pagamento, caso não queira
+$pagseguro->habilitaBoleto(false)
+          ->habilitaDebito(false);
+
+//Informar os produtos NO CASO DE CARTÃO DE CREDITO para calcular as parcelas
+$pagseguro->adicionarItem('ITEM0001', 'Item 1', 10.00, 2);
+$pagseguro->adicionarItem('ITEM0002', 'Item 2', 15.50, 1);
+$pagseguro->setParcelasSemJuros(3); //Informa quantidade de parcelas sem juros
+
+//URL para onde os dados da compra será realizado para confirmar com o PagSeguro
+$urlFinalizar = 'http://localhost/pagseguro/examples/compra/checkout-transparente/finalizar_compra.php';
+
+//JavaScript opcional para realizar ao receber os dados de retorno da URL final
+$jsOpcional = 'alert("Alerta do $jsOpcional"); if (response.success) alert("Concluido com sucesso");';
+
+//Informa URL para completar a compra, JS (opcional) a ser feito e TRUE (OPCIONAL) caso queira importar JQuery
+$js = $pagseguro->preparaCheckoutTransparente($urlFinalizar, $jsOpcional, true);
+?>
+<!--=========================== CARTÃO DE CREDITO ===========================-->
+<h1>Cartão de Crédito</h1>
+<h2> Campos Obrigatórios </h2>
+<p>Número do Cartão</p>
+<input type="text" id="pagseguro_cartao_numero" value="4111111111111111"/>
+
+<p>CVV do cartão</p>
+<input type="text" id="pagseguro_cartao_cvv" value="123"/>
+
+<p>Mês de expiração do Cartao</p>
+<input type="text" id="pagseguro_cartao_mes" value="12"/>
+
+<p>Ano de Expiração do Cartão</p>
+<input type="text" id="pagseguro_cartao_ano" value="2030"/>
+
+<p>Parcelas</p>
+<select id="pagseguro_cartao_parcela">
+    <option></option>
+</select>
+
+<br/>
+
+<!-- Use A classe pagseguro-pagar-cartao para completar via Cartão -->
+<button id="botao_comprar" class="pagseguro-pagar-cartao">Comprar Cartão</button>
+
+<?=$js['completo']; //Importa o Código do CheckoutTransparente?>
+``` 
+
+### Criando um plano de assinatura
 
 ``` php
 <?php
@@ -68,10 +163,10 @@ $pagseguro->setValor(30.00);
 //De quanto em quanto tempo será realizado uma nova cobrança (MENSAL, BIMESTRAL, TRIMESTRAL, SEMESTRAL, ANUAL)
 $pagseguro->setPeriodicidade(PagSeguroAssinaturas::TRIMESTRAL);
 
+//=== Campos Opcionais ===//
 //Após quanto tempo a assinatura irá expirar após a contratação = valor inteiro + (DAYS||MONTHS||YEARS). Exemplo, após 5 anos
 $pagseguro->setExpiracao(5, 'YEARS');
 
-//=== Campos Opcionais ===//
 //URL para redicionar a pessoa do portal PagSeguro para uma página de cancelamento no portal
 $pagseguro->setURLCancelamento('http://carloswgama.com.br/pagseguro/not/cancelando.php');
 
@@ -91,299 +186,8 @@ try {
 
 ```
 
-## Fazendo uma assinatura simples sem checkout transparente
+Nos links acima você poderá ver diversos exemples para criar plano, assinatura, compra, notificações... 
 
-``` php
-<?php
-require_once(dirname(__FILE__).'/vendor/autoload.php');
-use CWG\PagSeguro\PagSeguroAssinaturas;
-
-$email = "carloswgama@gmail.com";
-$token = "33D43C3F884E4EB687C2C62BB92ECD6A";
-$sandbox = true;
-
-$pagseguro = new PagSeguroAssinaturas($email, $token, $sandbox);
-
-$codigoPlano = 'E488FBA13434E41114179FB619875F62';
-$url = $pagseguro->assinarPlanoCheckout($codigoPlano);
-
-echo 'URL para o Checkout: ' . $url;
-``` 
-
-Este é o meio mais simples de criar uma assinatura, basta ter um plano já criado e informar o código do plano. Porém ele não vincula nenhuma informação do seu cliente a assinatura com oo código de referencia por exemplo. 
-
-**Deste modo eu não recomendo o uso do checkout padrão para assinaturas caso precise identificar qual o cliente do seu sistema que está assinando. OU criar um plano diferente para cada cliente, de modo a poder identificar quem é o cliente pela referencia do plano**   
-
-## Fazendo assinatura com checkout transparente
-
-O Checkout transparente é aquele que ocorre no próprio ambiente do serviço e não no PagSeguro. 
-
-Para realizá-lo é necessário antes buscar um hash que identifica o seu cliente e gerar o token do cartão do cliente (Mais detalhes podem ser visto na documentação do PagSeguro)
-
-No código abaixo podemos usar o método preparaCheckoutTransparente() para gerar todo javascript necessário:
-
-``` php
-<?php
-require_once(dirname(__FILE__).'/vendor/autoload.php');
-use CWG\PagSeguro\PagSeguroAssinaturas;
-
-$email = "carloswgama@gmail.com";
-$token = "33D43C3F884E4EB687C2C62BB92ECD6A";
-$sandbox = true;
-
-$pagseguro = new PagSeguroAssinaturas($email, $token, $sandbox);
-
-//Sete apenas TRUE caso queira importa o Jquery também. Caso já possua, não precisa
-$js = $pagseguro->preparaCheckoutTransparente(true);
-
-echo $js['completo']; //Importa todos os javascripts necessários
-?>
-
-<h2> Campos Obrigatórios </h2>
-
-<p>Número do Cartão</p>
-<!-- OBRIGATÓRIO UM CAMPO COM O ID pagseguro_cartao_numero-->
-<input type="text" id="pagseguro_cartao_numero" value="4111111111111111"/>
-
-<p>CVV do cartão</p>
-<!-- OBRIGATÓRIO UM CAMPO COM O ID pagseguro_cartao_cvv-->
-<input type="text" id="pagseguro_cartao_cvv" value="123"/>
-
-<p>Mês de expiração do Cartao</p>
-<!-- OBRIGATÓRIO UM CAMPO COM O ID pagseguro_cartao_mes-->
-<input type="text" id="pagseguro_cartao_mes" value="12"/>
-
-<p>Ano de Expiração do Cartão</p>
-<!-- OBRIGATÓRIO UM CAMPO COM O ID pagseguro_cartao_ano-->
-<input type="text" id="pagseguro_cartao_ano" value="2030"/>
-
-<br/>
-
-<button id="botao_comprar">Comprar</button>
-
-<script type="text/javascript">
-
-    //Gera os conteúdos necessários
-    $('#botao_comprar').click(function() {
-        PagSeguroBuscaHashCliente(); //Cria o Hash identificador do Cliente usado na transição
-        PagSeguroBuscaBandeira();   //Através do pagseguro_cartao_numero do cartão busca a bandeira
-        PagSeguroBuscaToken();      //Através dos 4 campos acima gera o Token do cartão  
-        setTimeout(function() {
-            enviarPedido();
-        }, 3000);
-    });
-
-    function enviarPedido() {
-        /** FAÇA O QUE QUISER DAQUI PARA BAIXO **/
-        alert($('#pagseguro_cliente_hash').val())
-        alert($('#pagseguro_cartao_token').val())
-        
-        var data = {
-            hash:  $('#pagseguro_cliente_hash').val(),
-            token: $('#pagseguro_cartao_token').val()
-        };
-        
-        $.post('http://localhost/pagseguro/examples/assinando2.php', data, function(response) {
-            alert(response);
-        });
-    }
-</script>
-```
-Nesse exemplo acima, nós precisamos obrigatoriamente dos seguintes campos:
-
-| Campo ID                | Descrição                                           | Exemplo          |
-|-------------------------|-----------------------------------------------------|------------------|
-| pagseguro_cartao_numero | Informa o número do cartão                          | 4111111111111111 |
-| pagseguro_cartao_cvv    | Informa o código de segurança atrás do cartão (CVV) | 123              |
-| pagseguro_cartao_mes    | Informa o mês que o cartão expira                   | 12               |
-| pagseguro_cartao_ano    | Informa o ano que o cartão expira                   | 2030             |
-
-Além destes campos, o javascript irá criar 3 novos campos:
-
-| Campo ID                  | Descrição                                                                                                                       |
-|---------------------------|---------------------------------------------------------------------------------------------------------------------------------|
-| pagseguro_cliente_hash    | Cria um Hash unico para identificar o cliente com a compra com checkout transparente. Será usado na segunda parte da assinatura |
-| pagseguro_cartao_token    | Cria um Token unico com todas informações necessárias do cartão do cliente. Será usado na segunda parte da assinatura.          |
-| pagseguro_cartao_bandeira | Identifica qual é a bandeira do cartão do cliente. É usado apenas para gerar o pagseguro_cartao_token, portanto deve ser gerado antes do token                           |
-
-
-O campo pagseguro_cliente_hash e pagseguro_cartao_token são usados na solicitação de assinar um plano na parte seguinte. E esses dados são gerados através das funções javascripts:
-
-| Campo ID                  | Função Responsável por Gerar |
-|---------------------------|------------------------------|
-| pagseguro_cliente_hash    | PagSeguroBuscaHashCliente(); |
-| pagseguro_cartao_token    | PagSeguroBuscaToken();       |
-| pagseguro_cartao_bandeira | PagSeguroBuscaBandeira();    |
-
-Após ter em mão o token do cartão e o hash do cliente, você pode solicitar a assinatura normalmente. No exemplo acima esses dados foram enviado via ajax, mas use da melhor forma na sua aplicação.
-
-### Concluindo a adesão a Assinatura
-``` php
-<?php
-require_once(dirname(__FILE__).'/vendor/autoload.php');
-use CWG\PagSeguro\PagSeguroAssinaturas;
-
-$email = "carloswgama@gmail.com";
-$token = "33D43C3F884E4EB687C2C62BB92ECD6A";
-$sandbox = true;
-
-$pagseguro = new PagSeguroAssinaturas($email, $token, $sandbox);
-
-//Nome do comprador igual a como esta no CARTÂO
-$pagseguro->setNomeCliente("CARLOS W GAMA");	
-//Email do comprovador
-$pagseguro->setEmailCliente("c73062863531198591643@sandbox.pagseguro.com.br");
-//Informa o telefone DD e número
-$pagseguro->setTelefone('11', '999999999');
-//Informa o CPF
-$pagseguro->setCPF('11111111111');
-//Informa o endereço RUA, NUMERO, COMPLEMENTO, BAIRRO, CIDADE, ESTADO, CEP
-$pagseguro->setEnderecoCliente('Rua C', '99', 'COMPLEMENTO', 'BAIRRO', 'São Paulo', 'SP', '57000000');
-//Informa o ano de nascimento
-$pagseguro->setNascimentoCliente('01/01/1990');
-//Infora o Hash  gerado na etapa anterior (assinando.php), é obrigatório para comunicação com checkoutr transparente
-$pagseguro->setHashCliente($_POST['hash']);
-//Informa o Token do Cartão de Crédito gerado na etapa anterior (assinando.php)
-$pagseguro->setTokenCartao($_POST['token']);
-//Código usado pelo vendedor para identificar qual é a compra
-$pagseguro->setReferencia("CWG004");	
-//Plano usado (Esse código é criado durante a criação do plano)
-$pagseguro->setPlanoCode('E488FBA13434E41114179FB619875F62');
-
-try{
-    $codigoAssinatura = $pagseguro->assinaPlano();
-    echo 'O código unico da assinatura é: ' . $codigoAssinatura;
-} catch (Exception $e) {
-    echo $e->getMessage();
-}
-```
-
-Caso não possua alguma das informações acima, pode busca-lo na etapa anterior junto com os dados do cartão do cliente.
-
-**O Código da assinatura é único paa cada assinatura. Com ele você pode buscar informações de quem é o cliente pela referencia ou o estatus da assinatura, então lembre-se de guarda-lo**
-
-## Consultando Notificação
-
-Sempre que uma assinatura é criada ou renovada, ela envia uma notificação para o link que estiver configurando no ambiente do PagSeguro, com isso é possível acessar as informações da assinatura pelo código da notificação enviado para fazer ativar as funcionalidades em seu site para o cliente:
-
-``` php
-<?php
-require_once(dirname(__FILE__).'/vendor/autoload.php');
-use CWG\PagSeguro\PagSeguroAssinaturas;
-
-$email = "carloswgama@gmail.com";
-$token = "33D43C3F884E4EB687C2C62BB92ECD6A";
-$sandbox = true;
-
-$pagseguro = new PagSeguroAssinaturas($email, $token, $sandbox);
-
-//Caso seja uma notificação de uma assinatura (preApproval)
-if ($_POST['notificationType'] == 'preApproval') {
-    $codigoNotificacao = $_POST['notificationCode']; //Recebe o código da notificação e busca as informações de como está a assinatura
-    $response = $pagseguro->consultarNotificacao($codigoNotificacao);
-    print_r($response); //Aqui é possível obter informações como se a assinatura está ativa ou não
-}
-```
-Para alterar a url de notificação basta acessar:
-[Sandbox: Perfis de Integração >> Vendedor >> Notificação de Transação](https://sandbox.pagseguro.uol.com.br/vendedor/configuracoes.html)
-[Produção: Minha Conta >> Preferências >> Integrações >> Notiifcação de Transação](https://pagseguro.uol.com.br/preferencias/integracoes.jhtml)
-
-
-## Consultando Assinatura
-
-Além da notificação você também pode consultar o estatus de uma assinatura direto pelo código da assinatura
-``` php
-<?php
-require_once(dirname(__FILE__).'/vendor/autoload.php');
-use CWG\PagSeguro\PagSeguroAssinaturas;
-
-$email = "carloswgama@gmail.com";
-$token = "33D43C3F884E4EB687C2C62BB92ECD6A";
-$sandbox = true;
-
-$pagseguro = new PagSeguroAssinaturas($email, $token, $sandbox);
-
-$codeAssinatura = '131F919E44449D62244DEFAA0FEB334C';
-$response = $pagseguro->consultaAssinatura($codeAssinatura);
-print_r($response);
-```
-Esse código também pode ser encontrado no ambiente do PagSeguro na seção de assinaturas ([Sandbox: Assinaturas>>Assinaturas](https://sandbox.pagseguro.uol.com.br/assinaturas.html) | [Produção: Minha Conta >> Pagamento Recorrentes >> Adesões](https://pagseguro.uol.com.br/pre-aprovacoes/lista.html))
-
-
-## Cancelando Assinatura
-
-Cancela definitvamente a assinatura. Essa ação não pode ser desfeita
-
-``` php
-<?php
-require_once(dirname(__FILE__).'/vendor/autoload.php');
-use CWG\PagSeguro\PagSeguroAssinaturas;
-
-$email = "carloswgama@gmail.com";
-$token = "33D43C3F884E4EB687C2C62BB92ECD6A";
-$sandbox = true;
-
-$pagseguro = new PagSeguroAssinaturas($email, $token, $sandbox);
-
-$codePagSeguro = '324CE6D30505CFB3344E1F8C5CFF9926';
-
-try {
-    print_r($pagseguro->cancelarAssinatura($codePagSeguro));
-} catch (Exception $e) {
-    echo $e->getMessage();
-}
-
-```
-
-## Suspendendo Assinatura
-
-A suspensão é semelhante a cancelar uma assinatura, porém ela permite que a assinatura volte a ser habilitada.
-
-``` php
-<?php
-require_once(dirname(__FILE__).'/vendor/autoload.php');
-use CWG\PagSeguro\PagSeguroAssinaturas;
-
-$email = "carloswgama@gmail.com";
-$token = "33D43C3F884E4EB687C2C62BB92ECD6A";
-$sandbox = true;
-
-$pagseguro = new PagSeguroAssinaturas($email, $token, $sandbox);
-
-$codePagSeguro = '1BA8C57CD4D4F3F114A8FFB47768EA2F';
-
-try {
-    print_r($pagseguro->setHabilitarAssinatura($codePagSeguro, false));
-} catch (Exception $e) {
-    echo $e->getMessage();
-}
-
-```
-
-## Habilita Assinatura Suspensa
-
-Reativa assinatura suspensa
-
-``` php
-<?php
-require_once(dirname(__FILE__).'/vendor/autoload.php');
-use CWG\PagSeguro\PagSeguroAssinaturas;
-
-$email = "carloswgama@gmail.com";
-$token = "33D43C3F884E4EB687C2C62BB92ECD6A";
-$sandbox = true;
-
-$pagseguro = new PagSeguroAssinaturas($email, $token, $sandbox);
-
-$codePagSeguro = '1BA8C57CD4D4F3F114A8FFB47768EA2F';
-
-try {
-    print_r($pagseguro->setHabilitarAssinatura($codePagSeguro, true));
-} catch (Exception $e) {
-    echo $e->getMessage();
-}
-
-```
 ---
 **Autor:**  Carlos W. Gama *(carloswgama@gmail.com)*
 **Licença:** MIT
